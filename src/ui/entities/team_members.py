@@ -1,13 +1,45 @@
 import os
 from typing import List, Union
+import requests
 import supervisely as sly
 from supervisely.app.widgets import Progress
 from supervisely import TeamInfo
+from supervisely.api.module_api import ApiField
 from supervisely.api.user_api import UserInfo
 from supervisely.api.role_api import RoleInfo
 
 # Disabled users will be skipped
 # Restricted users will be unrestricted
+
+EMAILS_HIDDEN_MESSAGE = (
+    "The new team members can't be added: this API token can't see their email addresses. "
+    "Please connect with the token of an admin or manager of the source team, "
+    "or synchronize without new members."
+)
+
+
+def are_emails_hidden(api: sly.Api, team_id: int) -> bool:
+    """Community shows the emails of a team only to its admins and managers, and refuses the others to sort by them."""
+    try:
+        api.post(
+            "members.list",
+            {ApiField.TEAM_ID: team_id, ApiField.SORT: "email", ApiField.PER_PAGE: 1},
+            raise_error=True,
+        )
+    except requests.exceptions.HTTPError as error:
+        if error.response.status_code == 403:
+            return True
+        raise
+    return False
+
+
+def needs_hidden_emails(dst_api: sly.Api, src_api: sly.Api, team_id: int, logins: List[str]) -> bool:
+    """Whether accounts would be created without the email that the source has for them."""
+    return (
+        len(logins) > 0
+        and are_emails_hidden(src_api, team_id)
+        and any(dst_api.user.get_info_by_login(login) is None for login in logins)
+    )
 
 
 def import_team_members(
@@ -86,6 +118,10 @@ def add_member_to_team(
     else:
         res_user = dst_api.user.get_info_by_login(member.login)
         if res_user is None:
+            if not member.email:
+                sly.logger.warning(
+                    f"User: '{member.login}' is created without an email, the source team shows none"
+                )
             res_user = dst_api.user.create(
                 login=member.login,
                 password=default_password,

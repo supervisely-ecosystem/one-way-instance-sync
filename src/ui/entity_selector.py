@@ -27,7 +27,11 @@ import src.globals as g
 import src.autorestart as ar
 import src.ui.team_selector as team_selector
 from src.ui.entities.workspaces import import_workspaces, Scenario, get_ws_projects_map
-from src.ui.entities.team_members import import_team_members
+from src.ui.entities.team_members import (
+    EMAILS_HIDDEN_MESSAGE,
+    import_team_members,
+    needs_hidden_emails,
+)
 
 # To prevent circular imports
 connect_address: Input = None
@@ -555,6 +559,14 @@ def process_import():
                 output_message.show()
                 return
 
+        if needs_hidden_emails(
+            g.dst_api, g.src_api, team_id, members_collapse.get_transferred_items()
+        ):
+            sly.logger.error(EMAILS_HIDDEN_MESSAGE)
+            output_message.set(EMAILS_HIDDEN_MESSAGE, status="error")
+            output_message.show()
+            return
+
         # pass all validations and start import
         entities_collapse.set_active_panel(value=[])
 
@@ -651,6 +663,13 @@ def process_import_from_autorestart(autorestart: ar.AutoRestartInfo):
     sly.logger.debug("Source API initialized")
 
     try:
+        if needs_hidden_emails(
+            g.dst_api, g.src_api, src_team_id, deploy_params["members_collapse"]
+        ):
+            sly.logger.error(EMAILS_HIDDEN_MESSAGE)
+            output_message.set(EMAILS_HIDDEN_MESSAGE, status="error")
+            return
+
         # pass all validations and start import
         entities_collapse.set_active_panel(value=[])
 
