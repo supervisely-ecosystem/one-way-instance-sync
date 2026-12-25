@@ -75,6 +75,8 @@ Choose how to handle existing users:
 
 A default password can be set for newly created users.
 
+If the source is Supervisely Community, use the API token of an admin or manager of the source team. Other roles can't see the email addresses of the members, so the application doesn't start creating accounts for them.
+
 ![2-workspace](https://github.com/user-attachments/assets/3a5efaab-d6d7-4b13-b885-cc2aff441cea)
 
 ## Step 4: Start Synchronization
